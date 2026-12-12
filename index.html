@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Milo AI: your study buddy</title>
+<meta name="claude:search" content="Milo AI is an AI study assistant for students of every level, from primary school to university. Pick a level and topic, then get simple explanations, organised notes, flashcards, practice quizzes, exam study plans and a chat tutor. Friendly, colourful, like a study companion app.">
+<meta name="theme-color" content="#f97316">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff7ed;--card:#fff;--text:#2a1f14;--muted:#7a6a5a;--accent:#f97316;--soft:#ffedd5;--border:#f4dcc4;--ok:#16a34a;--bad:#dc2626;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a130d;--card:#261c13;--text:#fdf1e4;--muted:#b9a58f;--accent:#fb923c;--soft:#3a2915;--border:#4a3520;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a130d;--card:#261c13;--text:#fdf1e4;--muted:#b9a58f;--accent:#fb923c;--soft:#3a2915;--border:#4a3520;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:18px 14px 48px;line-height:1.5}
+.w{max-width:760px;margin:0 auto}
+h1{margin:0;font-size:28px}
+.sub{color:var(--muted);margin:2px 0 16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px}
+.lbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button,.chip{font:inherit;border:1px solid var(--border);background:var(--card);color:var(--text);padding:8px 12px;border-radius:999px;cursor:pointer}
+.chip.on,button.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+textarea,input{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px}
+textarea{min-height:84px;resize:vertical}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.tabs button{white-space:nowrap}
+.out{white-space:normal;word-wrap:break-word}
+.out h3,.out h4{margin:14px 0 4px}
+.out ul{margin:4px 0 8px;padding-left:20px}
+.out p{margin:6px 0}
+.fc{perspective:800px;margin:8px 0}
+.fc div{background:var(--soft);border:1px solid var(--border);border-radius:14px;padding:16px;cursor:pointer;min-height:72px}
+.fc small{color:var(--muted);display:block;margin-bottom:4px}
+.opt{display:block;width:100%;text-align:left;border-radius:12px;margin:6px 0}
+.opt.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.opt.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row>*{flex:1;min-width:120px}
+.msg{padding:10px 12px;border-radius:14px;margin:8px 0;max-width:92%}
+.me{background:var(--accent);color:#fff;margin-left:auto}
+.ai{background:var(--soft)}
+.note{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>🦊 Milo AI</h1>
+<p class="sub">Your study buddy for every level: learn it, note it, practise it, ace it.</p>
+
+<div class="card">
+<div class="lbl">1. I study at</div>
+<div class="chips" id="levels"></div>
+<div class="lbl" style="margin-top:12px">2. Topic, or paste your notes</div>
+<textarea id="topic" placeholder="e.g. Photosynthesis, Newton’s laws, SQL joins, Mughal empire… or paste a chapter here"></textarea>
+</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="card" id="panel"></div>
+</div>
+
+<script>
+const LEVELS=[["Little learners (Class 1–5)","a primary school child aged 6 to 10: use very simple words, short sentences, fun examples and a friendly tone"],["Middle school (Class 6–8)","a middle school student aged 11 to 13: clear, simple language with everyday examples"],["High school (Class 9–12)","a high school student preparing for board and entrance exams: accurate, structured, exam-focused"],["College / University","a college or university student: rigorous, with correct terminology, reasoning and applications"]];
+const TABS=[["explain","💡 Explain"],["notes","📝 Notes"],["cards","🃏 Flashcards"],["quiz","🎯 Quiz"],["plan","📅 Exam plan"],["chat","💬 Ask Milo"]];
+let level=2,tab="explain",sample=null,last={notes:""},chat=[],busy=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function md(t){const L=esc(t).split("\n");let h="",ul=false;const inl=s=>s.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>");
+for(let l of L){if(/^\s*[-*•]\s+/.test(l)){if(!ul){h+="<ul>";ul=true}h+="<li>"+inl(l.replace(/^\s*[-*•]\s+/,""))+"</li>";continue}if(ul){h+="</ul>";ul=false}
+if(/^#{1,2}\s/.test(l))h+="<h3>"+inl(l.replace(/^#+\s/,""))+"</h3>";else if(/^#{3,}\s/.test(l))h+="<h4>"+inl(l.replace(/^#+\s/,""))+"</h4>";else if(l.trim())h+="<p>"+inl(l)+"</p>"}
+return h+(ul?"</ul>":"")}
+function ctx(){return "You are Milo, a warm, encouraging study tutor. The student is "+LEVELS[level][1]+". "}
+function topic(){return $("topic").value.trim()}
+function need(){if(!topic()){return "Type a topic or paste notes above first 🙂"}if(!sample)return "Milo can’t reach the server right now.";return ""}
+function renderLevels(){$("levels").innerHTML="";LEVELS.forEach((l,i)=>{const b=document.createElement("button");b.className="chip"+(i===level?" on":"");b.textContent=l[0];b.onclick=()=>{level=i;renderLevels()};$("levels").appendChild(b)})}
+function renderTabs(){$("tabs").innerHTML="";TABS.forEach(t=>{const b=document.createElement("button");b.className="chip"+(t[0]===tab?" on":"");b.textContent=t[1];b.onclick=()=>{tab=t[0];renderTabs();view()};$("tabs").appendChild(b)})}
+function view(){const p=$("panel");
+if(tab==="explain")p.innerHTML='<div class="lbl">Explain it simply</div><div class="row"><button class="p" id="go">Explain with examples</button></div><div class="out" id="out"></div>';
+else if(tab==="notes")p.innerHTML='<div class="lbl">Exam-ready notes</div><div class="row"><button class="p" id="go">Make my notes</button><button id="dl">⬇ Download</button></div><div class="out" id="out">'+(last.notes?md(last.notes):"")+'</div>';
+else if(tab==="cards")p.innerHTML='<div class="lbl">Flashcards</div><div class="row"><button class="p" id="go">Make 8 flashcards</button></div><div id="out"></div>';
+else if(tab==="quiz")p.innerHTML='<div class="lbl">Practice quiz</div><div class="row"><button class="p" id="go">Start a 5-question quiz</button></div><div id="out"></div>';
+else if(tab==="plan")p.innerHTML='<div class="lbl">Exam study plan</div><div class="row"><input id="days" type="number" min="1" max="120" placeholder="Days left for exam"><input id="hrs" type="number" min="0.5" max="14" step="0.5" placeholder="Hours per day"></div><div class="row"><button class="p" id="go">Plan my revision</button></div><div class="out" id="out"></div>';
+else p.innerHTML='<div class="lbl">Ask Milo anything</div><div id="log"></div><div class="row"><input id="q" placeholder="Ask a doubt…"><button class="p" id="go" style="flex:0 0 90px;min-width:90px">Send</button></div><div class="note">Milo uses your topic above as context.</div>';
+$("go").onclick=run;if(tab==="chat"){drawChat();$("q").onkeydown=e=>{if(e.key==="Enter")run()}}
+if(tab==="notes")$("dl").onclick=async()=>{if(!last.notes)return;const u=URL.createObjectURL(new Blob([last.notes],{type:"text/plain"})),a=document.createElement("a");a.href=u;a.download="milo-notes.txt";a.click();URL.revokeObjectURL(u)}}
+function drawChat(){$("log").innerHTML=chat.map(m=>'<div class="msg '+(m.role==="user"?"me":"ai")+'">'+(m.role==="user"?esc(m.content):md(m.content))+'</div>').join("")}
+async function run(){if(busy)return;const m=need();const out=$("out")||$("log");if(m&&tab!=="chat"){out.innerHTML='<p class="note">'+esc(m)+'</p>';return}
+busy=true;const go=$("go");go.disabled=true;
+try{
+if(tab==="explain"||tab==="notes"){const pr=ctx()+(tab==="explain"?"Explain this clearly with 2 relatable examples and a one-line takeaway. Use short headings and bullet points.":"Write well-organised study notes: key definitions, main points, formulas or dates if relevant, and a 'Quick revision' list at the end. Use headings and bullets.")+"\n\nTopic or material:\n"+topic();
+await sample(pr,{cache:false,onText:({text})=>{out.innerHTML=md(text);if(tab==="notes")last.notes=text}})}
+else if(tab==="cards"){out.innerHTML='<p class="note">Making cards…</p>';const c=await sample.json(ctx()+'Create 8 flashcards on the material below. Return ONLY JSON: [{"q":"...","a":"..."}]\n\n'+topic(),{cache:false});out.innerHTML=c.map((x,i)=>'<div class="fc"><div data-a="'+esc(x.a)+'" data-q="'+esc(x.q)+'" onclick="flip(this)"><small>Card '+(i+1)+' · tap to flip</small>'+esc(x.q)+'</div></div>').join("")}
+else if(tab==="quiz"){out.innerHTML='<p class="note">Writing questions…</p>';const q=await sample.json(ctx()+'Write 5 multiple-choice questions on the material below. Return ONLY JSON: [{"q":"...","options":["A","B","C","D"],"answer":0,"why":"short explanation"}] where answer is the index of the right option.\n\n'+topic(),{cache:false});quiz(q,out)}
+else if(tab==="plan"){const d=$("days").value||7,h=$("hrs").value||2;await sample(ctx()+"Make a realistic day-by-day revision plan for the topic/subjects below. Days left: "+d+". Hours per day: "+h+". Include short breaks, revision rounds, practice tests and a calm last day. Use headings per day or phase and bullets.\n\n"+(topic()||"General exam preparation"),{cache:false,onText:({text})=>{out.innerHTML=md(text)}})}
+else{const t=$("q").value.trim();if(!t||!sample){busy=false;go.disabled=false;return}$("q").value="";chat.push({role:"user",content:t});chat.push({role:"assistant",content:"…"});drawChat();
+const hist=chat.slice(0,-1).map(m=>({role:m.role,content:m.content}));hist[0]={role:"user",content:ctx()+"Keep answers short and clear. Current topic: "+(topic()||"none")+"\n\n"+hist[0].content};
+await sample(hist,{cache:false,onText:({text})=>{chat[chat.length-1].content=text;drawChat()}})}
+}catch(e){out.innerHTML+='<p class="note">Oops, Milo hit a snag ('+esc(e&&e.code||"error")+'). Try again in a moment.</p>'}
+busy=false;if($("go"))$("go").disabled=false}
+function flip(el){const q=el.dataset.q,a=el.dataset.a,on=el.dataset.s==="1";el.dataset.s=on?"0":"1";el.innerHTML='<small>'+(on?"Question":"Answer")+'</small>'+(on?q:a)}
+function quiz(q,out){let i=0,s=0;(function show(){if(i>=q.length){out.innerHTML='<h3>Score: '+s+' / '+q.length+' '+(s===q.length?"🏆":s>=q.length/2?"👏":"💪")+'</h3><p class="note">'+(s===q.length?"Perfect! You’re ready.":"Review the notes tab and try again.")+'</p>';return}
+const x=q[i];out.innerHTML='<p><b>Q'+(i+1)+'. '+esc(x.q)+'</b></p>'+x.options.map((o,j)=>'<button class="opt" data-j="'+j+'">'+esc(o)+'</button>').join("")+'<div id="fb"></div>';
+out.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const j=+b.dataset.j;out.querySelectorAll(".opt").forEach(o=>{o.disabled=true;if(+o.dataset.j===x.answer)o.classList.add("ok")});if(j===x.answer)s++;else b.classList.add("bad");$("fb").innerHTML='<p class="note">'+esc(x.why||"")+'</p><button class="p" id="nx">'+(i+1<q.length?"Next":"See score")+'</button>';$("nx").onclick=()=>{i++;show()}})})()}
+renderLevels();renderTabs();view();
+sample=async(input,opts={})=>{const messages=typeof input==="string"?[{role:"user",content:input}]:input;const r=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages})});if(!r.ok)throw {code:"http_"+r.status};const d=await r.json();if(opts.onText)opts.onText({text:d.text});return {text:d.text}};
+sample.json=async(input,opts)=>{const {text}=await sample(input,{});const s=text.search(/[\[{]/),e=Math.max(text.lastIndexOf("]"),text.lastIndexOf("}"));return JSON.parse(text.slice(s,e+1))};
+if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js");
+</script>
+</body>
+</html>
